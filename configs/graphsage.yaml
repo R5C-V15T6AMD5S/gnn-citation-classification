@@ -1,0 +1,13 @@
+# Hiperparametri za GraphSAGE (Hamilton et al., 2017)
+# Mean agregacija, kako je u originalnom radu.
+
+model: graphsage
+hidden_dim: 16
+num_layers: 2
+aggregator: mean      # može biti 'mean', 'max' ili 'lstm'
+dropout: 0.5
+learning_rate: 0.01
+weight_decay: 5.0e-4
+epochs: 200
+patience: 10
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

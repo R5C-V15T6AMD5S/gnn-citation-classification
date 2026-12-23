@@ -1,0 +1,12 @@
+# Hiperparametri za GCN (Kipf & Welling, 2017)
+# Vrijednosti preuzete iz originalnog rada.
+
+model: gcn
+hidden_dim: 16
+num_layers: 2
+dropout: 0.5
+learning_rate: 0.01
+weight_decay: 5.0e-4
+epochs: 200
+patience: 10          # early stopping ako val accuracy ne poraste 10 epoha
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

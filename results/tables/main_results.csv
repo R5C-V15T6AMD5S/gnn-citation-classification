@@ -1,0 +1,2 @@
+model,dataset,seed,split,num_layers,test_acc,test_f1,val_acc,val_f1,best_epoch,train_time,num_params
+gcn,Cora,0,planetoid,2,0.81,0.7959662732937044,0.8,0.7954218296534119,71,1.8235836029052734,23063

@@ -1,0 +1,13 @@
+# Hiperparametri za GAT (Veličković et al., 2018)
+# Vrijednosti preuzete iz originalnog rada.
+
+model: gat
+hidden_dim: 8         # 8 skrivenih jedinica po glavi pažnje
+num_layers: 2
+num_heads: 8          # broj glava pažnje
+dropout: 0.6
+learning_rate: 0.005
+weight_decay: 5.0e-4
+epochs: 200
+patience: 10
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
