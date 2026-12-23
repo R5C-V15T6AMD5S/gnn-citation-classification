@@ -47,6 +47,9 @@ def run_one_experiment(config: dict, dataset_name: str, seed: int,
                        verbose: bool = False) -> dict:
     """
     Pokreni jedan trening + evaluacija.
+    Trenira PUNIH `epochs` epoha (bez early stoppinga).
+    Vraca najbolji test acc/f1 iz iteracije s najboljim val_acc
+    (standardno 'validation-based model selection' iz Kipf 2017).
 
     Returns:
         dict s kljucevima: test_acc, test_f1, val_acc, val_f1, best_epoch, train_time
@@ -79,14 +82,14 @@ def run_one_experiment(config: dict, dataset_name: str, seed: int,
         weight_decay=config['weight_decay']
     )
 
-    # 3) Trening sa early stoppingom
+    # 3) Trening - PUNIH 200 epoha, prati najbolji val_acc model
+    # Validation-based model selection (bez early stoppinga).
     best_val_acc = 0.0
     best_test_acc = 0.0
     best_test_f1 = 0.0
     best_val_f1 = 0.0
     best_epoch = 0
-    patience = config.get('patience', 10)
-    patience_counter = 0
+    best_model_state = None
 
     t0 = time.time()
     for epoch in range(1, config['epochs'] + 1):
@@ -94,41 +97,43 @@ def run_one_experiment(config: dict, dataset_name: str, seed: int,
         val_acc, val_f1 = evaluate(model, data, data.val_mask)
         test_acc, test_f1 = evaluate(model, data, data.test_mask)
 
-        if val_acc > best_val_acc:
+        # Pamti NAJBOLJI model (po val_acc)
+        if val_acc >= best_val_acc:
             best_val_acc = val_acc
             best_val_f1 = val_f1
             best_test_acc = test_acc
             best_test_f1 = test_f1
             best_epoch = epoch
-            patience_counter = 0
-            # Spremi checkpoint
             if save_checkpoint:
-                os.makedirs('checkpoints', exist_ok=True)
-                layers_tag = f"_L{model_cfg['num_layers']}" if num_layers_override else ""
-                split_tag = f"_{split}" if split != 'planetoid' else ""
-                ckpt_name = (f"{config['model']}_{dataset_name.lower()}"
-                             f"_seed{seed}{layers_tag}{split_tag}.pt")
-                torch.save({
-                    'model_state': model.state_dict(),
-                    'config': model_cfg,
-                    'dataset': dataset_name,
-                    'seed': seed,
-                    'split': split,
-                    'num_features': dataset.num_features,
-                    'num_classes': dataset.num_classes,
-                }, f"checkpoints/{ckpt_name}")
-        else:
-            patience_counter += 1
-            if patience_counter >= patience:
-                if verbose:
-                    print(f"  Early stopping na epohi {epoch} (patience {patience})")
-                break
+                best_model_state = {k: v.cpu().clone()
+                                    for k, v in model.state_dict().items()}
 
         if verbose and epoch % 20 == 0:
             print(f"  epoch {epoch:3d} | loss {loss:.4f} | "
-                  f"val acc {val_acc:.4f} | test acc {test_acc:.4f}")
+                  f"val acc {val_acc:.4f} | test acc {test_acc:.4f} "
+                  f"| best val {best_val_acc:.4f} @ ep {best_epoch}")
 
     train_time = time.time() - t0
+
+    # Spremi checkpoint najboljeg modela (na kraju)
+    if save_checkpoint and best_model_state is not None:
+        os.makedirs('checkpoints', exist_ok=True)
+        layers_tag = f"_L{model_cfg['num_layers']}" if num_layers_override else ""
+        split_tag = f"_{split}" if split != 'planetoid' else ""
+        ckpt_name = (f"{config['model']}_{dataset_name.lower()}"
+                     f"_seed{seed}{layers_tag}{split_tag}.pt")
+        torch.save({
+            'model_state': best_model_state,
+            'config': model_cfg,
+            'dataset': dataset_name,
+            'seed': seed,
+            'split': split,
+            'num_features': dataset.num_features,
+            'num_classes': dataset.num_classes,
+            'best_epoch': best_epoch,
+            'best_val_acc': best_val_acc,
+            'best_test_acc': best_test_acc,
+        }, f"checkpoints/{ckpt_name}")
 
     return {
         'model': config['model'],
@@ -196,7 +201,8 @@ def main():
             verbose=args.verbose,
         )
         logger.info(f"  test_acc={r['test_acc']:.4f} test_f1={r['test_f1']:.4f} "
-                    f"(epoch {r['best_epoch']}, {r['train_time']:.1f}s)")
+                    f"(best epoch {r['best_epoch']}/{config['epochs']}, "
+                    f"{r['train_time']:.1f}s)")
         results.append(r)
         append_result_to_csv(r, args.output_csv)
 
