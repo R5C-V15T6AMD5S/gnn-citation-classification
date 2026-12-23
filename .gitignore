@@ -1,6 +1,6 @@
 
 # Before its done
-*.md
+#*.md
 
 # Python
 __pycache__/
